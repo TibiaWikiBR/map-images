@@ -1,0 +1,44 @@
+name: publicar-minimap-zip
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publicar-minimap-zip:
+    name: publicar-minimap-zip
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Empacotar Minimap_Color e Minimap_WaypointCost
+        run: |
+          set -euo pipefail
+          zip -q minimap.zip Minimap_Color_*.png Minimap_WaypointCost_*.png
+          ls -lh minimap.zip
+          unzip -l minimap.zip | head -n 5
+          count="$(unzip -l minimap.zip | awk 'END { print $2 }')"
+          echo "Arquivos no zip: ${count}"
+
+      - name: Publicar ou atualizar o release minimap
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="minimap"
+          title="Minimapa do cliente"
+          notes="ZIP só com Minimap_Color e Minimap_WaypointCost. Extraia na pasta minimap do cliente Tibia. Não inclui minimapmarkers.bin nem metadados do repositório."
+          if gh release view "${tag}" >/dev/null 2>&1; then
+            gh release upload "${tag}" minimap.zip --clobber
+            gh release edit "${tag}" --title "${title}" --notes "${notes}" --latest
+          else
+            gh release create "${tag}" minimap.zip \
+              --title "${title}" \
+              --notes "${notes}" \
+              --latest
+          fi
